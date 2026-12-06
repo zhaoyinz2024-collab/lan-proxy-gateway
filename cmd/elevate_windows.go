@@ -56,5 +56,4 @@ func reexecWithSudo() error {
 		}
 		return fmt.Errorf("UAC elevation failed (ShellExecuteW result %d)", result)
 	}
-	return nil
-}
+	// The elevated child now owns the command. Do not continue the operation\n\t// in this unelevated parent process.\n\tos.Exit(0)\n\treturn nil\n}
