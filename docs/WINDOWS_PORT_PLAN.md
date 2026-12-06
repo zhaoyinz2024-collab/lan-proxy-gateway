@@ -15,10 +15,23 @@ This document tracks the Windows host port of LAN Proxy Gateway. The goal is fea
 
 ## Windows target
 
-- Supported host: Windows 11 x64 first; Windows 10 x64 compatibility will be tested.
+- Primary target: Windows 10 x64 (the user's actual host); Windows 11 compatibility is also desirable.
 - Runtime: Go daemon/CLI first; a native GUI/installer is a later milestone.
-- Client devices: phones, TVs, consoles, and projectors on the same LAN or a Windows-hosted hotspot.
+- Primary client: Epson CH-TW5700TX connected to the same home Wi-Fi as the Windows PC.
+- Required behavior: projector internet traffic traverses the PC and its existing local HTTP or SOCKS5 upstream proxy. This requires a routed transparent gateway, not merely a LAN proxy listener or a Windows system-proxy setting.
 - Upstream proxy: reuse an existing local HTTP or SOCKS5 proxy. This project does not provide proxy nodes or subscriptions.
+
+## Projector network topology
+
+A projector and PC sharing the same Wi-Fi do not automatically route projector traffic through the PC. The default gateway must be changed for the projector's traffic.
+
+Preferred topology is router-assisted: reserve a stable LAN address for the PC and configure only the projector (or a dedicated client VLAN/SSID) to use the PC as its default gateway. The router must have a valid return path, or the PC must perform scoped NAT. Do not alter the gateway for the entire home network.
+
+Fallback topology is a separate Windows Mobile Hotspot/ICS network. The projector joins that network while the PC uses Wi-Fi upstream. Adapter/driver simultaneous Wi-Fi client + hotspot capability must be tested. ICS alone does not guarantee traffic is routed into the application's proxy engine.
+
+A LAN HTTP/SOCKS listener while the projector keeps the home router as its default gateway is not transparent proxying.
+
+See [Windows projector gateway design](WINDOWS_PROJECTOR_GATEWAY_DESIGN.md) for packet flow, driver evaluation, fail-closed behavior, and device acceptance tests.
 
 ## Milestones
 
@@ -51,22 +64,22 @@ Acceptance:
 
 ### W2 — Transparent IPv4 gateway
 
-- Design a Windows Filtering Platform (WFP) backend and original-destination recovery.
-- Evaluate a signed, supportable driver dependency only if WFP alone cannot meet the design.
+- Design a Windows Filtering Platform (WFP) or supported packet-diversion backend and original-destination recovery for transit traffic.
+- Evaluate a signed, supportable driver dependency; WFP ALE connect redirection alone must not be mistaken for a complete transit gateway.
 - Implement tagged, idempotent firewall/filter installation and removal.
 - Preserve pre-existing firewall policy and support crash-safe rollback.
 - Add DNS interception only after resolver behavior, loop prevention, and rollback are covered by tests.
 
 Acceptance:
-- TCP redirect and original-destination recovery work on supported Windows builds.
+- TCP redirect and original-destination recovery work on supported Windows 10 builds.
 - Uninstall removes only this application's filters and restores prior forwarding/DNS state.
 - UDP behavior is explicitly documented; do not claim arbitrary UDP proxy support.
 
 ### W3 — Windows Mobile Hotspot / ICS
 
-- Detect Windows hosted network / Mobile Hotspot and Internet Connection Sharing state.
+- Detect Windows Mobile Hotspot and Internet Connection Sharing state.
 - Do not silently enable or reconfigure ICS. Require user confirmation and record original settings.
-- Determine whether the selected Windows build and Wi-Fi adapter support the required sharing mode.
+- Determine whether the selected Windows 10 build and Wi-Fi adapter support simultaneous upstream Wi-Fi and hotspot operation.
 - Validate client DHCP, DNS, gateway, and proxy reachability.
 
 Acceptance:
@@ -76,9 +89,10 @@ Acceptance:
 
 ### W4 — Projector and device interoperability
 
-- Test the projector's Wi-Fi/Ethernet path, proxy settings, DNS behavior, and app-specific traffic.
+- Test the projector's Wi-Fi path, proxy settings, DNS behavior, and app-specific traffic.
 - Test casting protocols separately from internet proxying.
-- Record verified models/firmware; do not infer compatibility from generic Android/Linux labels.
+- Verify TCP, UDP, DNS, QUIC, and IPv6 separately; unsupported traffic must fail closed if full-device routing is claimed.
+- Record verified projector model/firmware; do not infer compatibility from generic Android/Linux labels.
 
 ### W5 — Installer, GUI, release
 
@@ -95,6 +109,7 @@ Acceptance:
 - Every privileged operation must explain the change and support rollback.
 - Prefer documented Windows APIs (Win32, Service Control Manager, WFP, IP Helper, WinINET/WinHTTP as appropriate) over shelling out to undocumented commands.
 - Keep IPv4/IPv6 and TCP/UDP support claims precise.
+- If IPv6, UDP, or a protocol cannot be proxied, explicitly block it for the projector or clearly report that full-device proxying is not achieved.
 
 ## Development workflow
 
